@@ -105,12 +105,13 @@ function makeTrace(panel, P) {
       e.innerHTML = `<span class="c">${esc(c)}</span>.${esc(method)}${note ? `<span class="n">${esc(note)}</span>` : ''}`;
       log.prepend(e);
       if (++count > 160) log.lastElementChild.remove();
+      const cn = $('.cnt', panel); if (cn) cn.textContent = count + (count === 1 ? ' call' : ' calls');
       const chip = chips.get(c);
       if (chip) { chip.classList.add('hot'); clearTimeout(chip._t); chip._t = setTimeout(() => chip.classList.remove('hot'), 1100); }
       const box = $(`.uml .box[data-n="${c}"]`);
       if (box) { box.classList.add('hot'); clearTimeout(box._t); box._t = setTimeout(() => box.classList.remove('hot'), 1100); }
     },
-    clear() { log.innerHTML = '<div class="empty">Use the controls on the left. Every method the system runs appears here, newest first.</div>'; count = 0; },
+    clear() { log.innerHTML = '<div class="empty">Use the controls on the left. Every method the system runs appears here, newest first.</div>'; count = 0; const cn = $('.cnt', panel); if (cn) cn.textContent = ''; },
     toast(msg, bad = false) {
       const t = $('.toast', panel.parentElement);
       t.textContent = msg;
@@ -381,43 +382,102 @@ const PAT_ICON = {
   Queue: '<rect x="3" y="11" width="7" height="12" rx="2" fill="currentColor"/><rect x="13" y="11" width="7" height="12" rx="2" fill="currentColor" opacity=".65"/><rect x="23" y="11" width="7" height="12" rx="2" fill="currentColor" opacity=".35"/>',
   Money: '<rect x="3" y="9" width="28" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="17" cy="17" r="4.5" fill="currentColor"/>',
   Retry: '<path d="M27 18a10 10 0 1 1-3.2-8.2" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M26 4v7h-7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
+  Clock: '<circle cx="17" cy="17" r="13" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M17 9v8l6 4" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>',
   Bucket: '<path d="M6 10h22l-3 19H9z" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/><circle cx="13" cy="21" r="2.5" fill="currentColor"/><circle cx="20" cy="22" r="2.5" fill="currentColor"/><path d="M17 3v4" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>'
 };
 
-function home() {
-  document.title = 'LLD Lab';
-  app.innerHTML = `<div class="wrap hero">
-      <h1>Low-level design you can operate</h1>
-      <p>Nine classic interview problems, each built as a working machine. Press its buttons, watch which class handles every call, then read the C++ and Python that does the work, one step at a time.</p>
-      <div class="legend"><span><b>Live simulation</b> of the real thing</span><span><b>Call trace</b> linked to the code</span><span><b>Class diagram</b> you can explore</span><span><b>Patterns</b> and why they fit</span><span><b>C++ and Python</b>, compiled and run</span></div>
-    </div>
-    <div class="wrap grid7">${problems.map(p => `<a class="tile" href="#${p.id}" style="--acc:${p.accent};--acc-ink:${p.accentInk}">
-      <div class="art">${p.art}</div>
-      <div class="meta"><h3>${esc(p.name)}</h3><p>${esc(p.short)}</p><div class="chips">${p.concepts.slice(0, 4).map(c => `<span>${esc(c)}</span>`).join('')}</div></div></a>`).join('')}</div>`;
+const CATS = [
+  ['machines', 'Machines', ['parking-lot', 'vending-machine', 'atm', 'elevator']],
+  ['apps', 'Apps and games', ['library', 'bookmyshow', 'splitwise', 'tic-tac-toe']],
+  ['services', 'Backend services', ['notification-system', 'rate-limiter']]
+];
+const catOf = id => (CATS.find(c => c[2].includes(id)) || CATS[1]);
+const learned = () => { try { return new Set(JSON.parse(store.get('lld-learned', '[]'))); } catch { return new Set(); } };
+const setLearned = s => store.set('lld-learned', JSON.stringify([...s]));
+const accStyle = p => `--acc:${p.accent};--acc-ink:${p.accentInk}`;
+const HAS = [
+  ['Live simulation of the real thing', '<rect x="2" y="4" width="16" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 7.5v5l4.5-2.5z" fill="currentColor"/>'],
+  ['Call trace that names every class', '<path d="M3 5h14M3 10h10M3 15h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'],
+  ['Class diagram you can click', '<rect x="2" y="2" width="7" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="11" y="12" width="7" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5.5 8v6.5H11" fill="none" stroke="currentColor" stroke-width="1.6"/>'],
+  ['Animated steps synced to C++ and Python', '<path d="M7 5L2 10l5 5M13 5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>'],
+  ['Follow-up questions interviewers ask', '<circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M7.6 7.6a2.5 2.5 0 1 1 3.2 2.4c-.6.2-.8.6-.8 1.2v.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="10" cy="14.6" r="1" fill="currentColor"/>']
+];
+
+/* ---------- problem menu ---------- */
+function renderMenu(filter = '') {
+  const f = filter.trim().toLowerCase(), here = location.hash.slice(1);
+  const match = p => !f || [p.name, p.short, ...p.concepts, ...p.patterns.map(x => x.name)].join(' ').toLowerCase().includes(f);
+  const html = CATS.map(([, label, ids]) => {
+    const items = ids.map(id => problems.find(p => p.id === id)).filter(p => p && match(p));
+    return items.length ? `<div><h4>${label}</h4>${items.map(p => `<a class="pitem" href="#${p.id}" style="${accStyle(p)}"${p.id === here ? ' aria-current="page"' : ''}><i>${esc(p.name[0])}</i><span><b>${esc(p.name)}</b><small>${esc(p.short)}</small></span></a>`).join('')}</div>` : '';
+  }).join('');
+  $('#pgroups').innerHTML = html || `<p class="pempty">No problem mentions "${esc(filter)}". Try a pattern name such as Strategy, State or Observer.</p>`;
+}
+function openMenu(open) {
+  const m = $('#pmenu'), b = $('#pbtn');
+  if (open === undefined) open = m.hidden;
+  m.hidden = !open; b.setAttribute('aria-expanded', open);
+  if (open) { $('#psearch').value = ''; renderMenu(); setTimeout(() => $('#psearch').focus(), 0); }
 }
 
+function home() {
+  document.title = 'LLD Lab: low-level design you can operate';
+  const done = learned(), lastId = store.get('lld-last', ''), last = problems.find(p => p.id === lastId);
+  const first = last || problems[0], pct = done.size / problems.length, C = 2 * Math.PI * 32;
+  app.innerHTML = `<section class="wrap hero">
+      <div>
+        <h1>Learn low&#8209;level design by running it</h1>
+        <p class="lede">Ten classic interview problems, each built as a machine you can operate. Press its buttons and watch every method call, see which pattern handles what, then build the whole program yourself, one step at a time, in C++ or Python.</p>
+        <div class="cta"><a class="btn pri big" href="#${first.id}">${last ? 'Continue with ' + esc(last.name) : 'Start with ' + esc(first.name)}</a><a class="btn big" href="#" data-scroll="all">Browse all ten</a></div>
+      </div>
+      <aside class="pcard" aria-label="Your progress">
+        <div class="pring"><svg viewBox="0 0 76 76" aria-hidden="true"><circle cx="38" cy="38" r="32" fill="none" stroke="var(--line)" stroke-width="8"/><circle cx="38" cy="38" r="32" fill="none" stroke="var(--ok)" stroke-width="8" stroke-linecap="round" stroke-dasharray="${(C * pct).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 38 38)"/></svg>
+          <div><b>${done.size} of ${problems.length} learned</b><small>${done.size ? 'Saved in this browser.' : 'Mark a problem as learned at the end of its page.'}</small></div></div>
+        ${last ? `<a class="cont" href="#${last.id}" style="${accStyle(last)}"><i></i><span><small>Last opened</small><b>${esc(last.name)}</b></span><em>&#8594;</em></a>` : ''}
+        <ul class="has">${HAS.map(([t, ic]) => `<li><svg viewBox="0 0 20 20" aria-hidden="true">${ic}</svg>${t}</li>`).join('')}</ul>
+      </aside>
+    </section>
+    <section class="wrap" id="all">
+      <div class="allhead"><div><h2>All problems</h2><p>Machines first if you are new to LLD; services when you want concurrency and scale.</p></div>
+        <div class="seg" role="group" aria-label="Filter by category"><button data-cat="" aria-pressed="true">All</button>${CATS.map(([id, label]) => `<button data-cat="${id}" aria-pressed="false">${label}</button>`).join('')}</div></div>
+      <div class="grid10">${CATS.flatMap(c => c[2]).map(id => problems.find(p => p.id === id)).filter(Boolean).map(p => `<a class="tile" href="#${p.id}" data-c="${catOf(p.id)[0]}" style="${accStyle(p)}">
+        <div class="art" aria-hidden="true">${p.art}</div>
+        <div class="meta"><div class="tt"><h3>${esc(p.name)}</h3>${done.has(p.id) ? '<span class="done">Learned</span>' : ''}</div><p>${esc(p.short)}</p><div class="chips">${p.concepts.slice(0, 3).map(c => `<span>${esc(c)}</span>`).join('')}</div></div></a>`).join('')}</div>
+    </section>`;
+  app.querySelector('.allhead .seg').addEventListener('click', e => {
+    const b = e.target.closest('[data-cat]'); if (!b) return;
+    $$('[data-cat]', app).forEach(x => x.setAttribute('aria-pressed', x === b));
+    $$('.tile', app).forEach(t => { t.hidden = !!b.dataset.cat && t.dataset.c !== b.dataset.cat; });
+  });
+}
+
+const SECS = [['sim', 'Simulate'], ['req', 'Requirements'], ['uml', 'Classes'], ['pat', 'Patterns'], ['build', 'Build it'], ['qa', 'Follow-ups'], ['src', 'Source']];
 function page(P) {
   current = P;
+  store.set('lld-last', P.id);
   document.title = P.name + ' · LLD Lab';
   const i = problems.indexOf(P), prev = problems[(i + problems.length - 1) % problems.length], next = problems[(i + 1) % problems.length];
-  const secs = [['sim', 'Simulation'], ['req', 'Requirements'], ['uml', 'Class diagram'], ['pat', 'Patterns'], ['build', 'Build it step by step'], ['qa', 'Interview follow-ups'], ['src', 'Full source']];
-  app.innerHTML = `<div class="pg" style="--acc:${P.accent};--acc-ink:${P.accentInk}">
+  const isDone = learned().has(P.id);
+  app.innerHTML = `<div class="pg" style="${accStyle(P)}">
     <div class="band"><div class="wrap">
-      <div><h1>${esc(P.name)}</h1><p>${P.tagline}</p><div class="chips">${P.concepts.map(c => `<span>${esc(c)}</span>`).join('')}</div></div>
-      <div class="pn"><a href="#${prev.id}" title="Previous: ${esc(prev.name)}" aria-label="Previous problem">&#8592;</a><a href="#${next.id}" title="Next: ${esc(next.name)}" aria-label="Next problem">&#8594;</a></div>
+      <div>
+        <div class="crumb"><a href="#">All problems</a> &#8250; ${catOf(P.id)[1]}</div>
+        <h1>${esc(P.name)}</h1><p class="tag">${P.tagline}</p>
+        <div class="facts"><div><b>${P.steps.length}</b>build steps</div><div><b>${P.classes.length}</b>classes</div><div><b>${P.patterns.length}</b>patterns</div></div>
+      </div>
+      <div class="bart" aria-hidden="true">${P.art}</div>
     </div></div>
-    <nav class="secnav" aria-label="Sections"><div class="wrap">${secs.map(([id, t]) => `<a href="#${P.id}" data-scroll="${id}">${t}</a>`).join('')}</div></nav>
     <div class="wrap simrow" id="sim">
-      <div class="stage"><div class="toast"></div><div class="simhost"></div></div>
-      <aside class="tracep" aria-label="Call trace"><header><b>Call trace</b><button>Clear</button></header><div class="cls"></div><div class="log" aria-live="polite"></div></aside>
+      <div class="stage"><div class="toast" role="status"></div><div class="simhost"></div></div>
+      <aside class="tracep" aria-label="Call trace"><header><b>Call trace</b><small class="cnt"></small><button>Clear</button></header><div class="cls"></div><div class="log" aria-live="polite"></div></aside>
     </div>
     <section class="sec" id="req"><div class="wrap"><h2>What we are building</h2><p class="lead">${P.req.lead}</p>
       <div class="req"><section><h3>Must do</h3><ul>${P.req.fn.map(x => `<li>${x}</li>`).join('')}</ul></section>
       <section><h3>Must hold true</h3><ul>${P.req.nfn.map(x => `<li>${x}</li>`).join('')}</ul></section>
       <section><h3>Core entities</h3><ul>${P.req.ent.map(x => `<li>${x}</li>`).join('')}</ul></section></div>
-      <div class="flow">${P.req.flow.map((f, k) => (k ? '<i>&#8594;</i>' : '') + `<span>${f}</span>`).join('')}</div>
+      <div class="flow" aria-label="Main flow">${P.req.flow.map((f, k) => (k ? '<i>&#8594;</i>' : '') + `<span>${f}</span>`).join('')}</div>
     </div></section>
-    <section class="sec" id="uml"><div class="wrap"><h2>Class diagram</h2><p class="lead">Click a class to see its job and its relationships. Boxes flash here and in the trace while the simulation calls them.</p>
+    <section class="sec" id="uml"><div class="wrap"><h2>Class diagram</h2><p class="lead">Click a class to see its job and how it connects. Boxes light up here and in the trace while the simulation calls them.</p>
       <div class="umlwrap"><div class="uml"></div><div class="cdet"></div></div>
       <div class="ukey">
         <span><svg width="44" height="12"><path d="M2 6h30" stroke="currentColor"/><path d="M32 1l10 5-10 5z" fill="none" stroke="currentColor"/></svg>is a (inheritance)</span>
@@ -426,38 +486,87 @@ function page(P) {
         <span><svg width="44" height="12"><path d="M1 6l7-4 7 4-7 4z" fill="none" stroke="currentColor"/><path d="M15 6h28" stroke="currentColor"/></svg>has (aggregation)</span>
         <span><svg width="44" height="12"><path d="M2 6h38M34 2l6 4-6 4" fill="none" stroke="currentColor"/></svg>uses</span>
       </div></div></section>
-    <section class="sec" id="pat"><div class="wrap"><h2>Design patterns in play</h2><p class="lead">Each pattern solves one specific pain in this problem. Name the pain first in an interview, then the pattern.</p>
-      <div class="pats">${P.patterns.map(p => `<div class="pat"><h3><svg viewBox="0 0 34 34" style="color:var(--acc-ink);background:var(--acc);border-radius:9px;padding:4px">${PAT_ICON[p.icon || p.name] || PAT_ICON.Strategy}</svg>${esc(p.name)}</h3>
+    <section class="sec" id="pat"><div class="wrap"><h2>Design patterns in play</h2><p class="lead">Each pattern removes one specific pain from this problem. In an interview, name the pain first, then the pattern.</p>
+      <div class="pats">${P.patterns.map(p => `<div class="pat"><h3><svg viewBox="0 0 34 34" aria-hidden="true" style="color:var(--acc-ink);background:var(--acc);border-radius:9px;padding:4px">${PAT_ICON[p.icon || p.name] || PAT_ICON.Strategy}</svg>${esc(p.name)}</h3>
         <div class="w">Where: ${p.where}</div><p>${p.why}</p></div>`).join('')}</div></div></section>
-    <section class="sec" id="build"><div class="wrap"><h2>Build it step by step</h2><p class="lead">Each step adds one layer. Put the steps together in order and you have the complete program, which compiles and runs as is. Switch language in any code panel.</p>
+    <section class="sec" id="build"><div class="wrap"><h2>Build it step by step</h2><p class="lead">Each step adds one layer and animates what that code does. Joined in order, the steps are the complete program, which compiles and runs as is.</p>
+      <div class="stepnav" aria-label="Jump to step">${P.steps.map((s, k) => `<button data-step="${s.key}"><i>${k + 1}</i>${esc(s.title)}</button>`).join('')}</div>
       <div class="steps">${P.steps.map(s => `<div class="step" data-key="${s.key}"><div class="ex"><h3>${esc(s.title)}</h3>${s.body}${VIZ[P.id]?.[s.key] ? `<div class="vz" data-vz="${s.key}"></div>` : ''}</div>${codeBox(s.key)}</div>`).join('')}</div></div></section>
     <section class="sec" id="qa"><div class="wrap"><h2>Interview follow-ups</h2><p class="lead">What interviewers ask once the basic design is on the board.</p>
       <div class="qa">${P.qa.map(([q, a]) => `<details><summary>${esc(q)}</summary><div>${a}</div></details>`).join('')}</div></div></section>
     <section class="sec" id="src"><div class="wrap"><h2>Full source</h2><p class="lead">All steps joined into one file. Build with <code>g++ -std=c++17 -pthread ${P.code}.cpp</code> or run <code>python3 ${P.code}.py</code>.</p>
       <div class="full">${codeBox('__full')}</div></div></section>
+    <section class="sec end"><div class="wrap">
+      <div class="learn"><h2>${isDone ? 'Learned' : 'Got it?'}</h2><p>${isDone ? 'This problem counts toward your progress on the home page.' : 'Mark it as learned to track your progress on the home page. It is saved in this browser only.'}</p><button class="btn acc" id="learned" aria-pressed="${isDone}">${isDone ? 'Learned ✓' : 'Mark as learned'}</button></div>
+      <a class="pager prev" href="#${prev.id}" style="--pc:${prev.accent}"><small>&#8592; Previous</small><b>${esc(prev.name)}</b></a>
+      <a class="pager next" href="#${next.id}" style="--pc:${next.accent}"><small>Next &#8594;</small><b>${esc(next.name)}</b></a>
+    </div></section>
   </div>`;
   $$('.codebox').forEach(renderCodeBox);
   $$('.vz[data-vz]').forEach(el => mountViz(el, VIZ[P.id][el.dataset.vz], el.closest('.step').querySelector('.codebox')));
   renderUML($('.uml'), $('.cdet'), P);
-  const panel = $('.tracep');
-  const T = makeTrace(panel, P);
-  try { P.sim($('.simhost'), T); } catch (err) { console.error(err); $('.simhost').textContent = 'Simulation failed to start: ' + err.message; }
+  $('#learned').addEventListener('click', e => {
+    const s = learned(), on = !s.has(P.id);
+    on ? s.add(P.id) : s.delete(P.id); setLearned(s);
+    const b = e.currentTarget, box = b.closest('.learn');
+    b.setAttribute('aria-pressed', on); b.textContent = on ? 'Learned ✓' : 'Mark as learned';
+    box.querySelector('h2').textContent = on ? 'Learned' : 'Got it?';
+    box.querySelector('p').textContent = on ? 'This problem counts toward your progress on the home page.' : 'Mark it as learned to track your progress on the home page. It is saved in this browser only.';
+  });
+  app.addEventListener('click', stepJump);
+  disposers.push(() => app.removeEventListener('click', stepJump));
+  const T = makeTrace($('.tracep'), P);
+  try { P.sim($('.simhost'), T); } catch (err) { console.error(err); $('.simhost').textContent = 'The simulation failed to start: ' + err.message; }
 }
+function stepJump(e) { const b = e.target.closest('[data-step]'); if (b) gotoStep(b.dataset.step); }
+
+/* section tabs in the header: scroll spy + reading progress */
+function mountSecnav(P) {
+  const nav = $('.secnav');
+  nav.innerHTML = P ? SECS.map(([id, t]) => `<a href="#${P.id}" data-scroll="${id}" data-sec="${id}">${t}</a>`).join('') : '';
+  if (!P) return;
+  const seen = new Map();
+  const spy = new IntersectionObserver(es => {
+    es.forEach(e => seen.set(e.target.id, e.isIntersecting));
+    const on = SECS.map(s => s[0]).find(id => seen.get(id));
+    if (!on) return;
+    $$('a', nav).forEach(a => a.setAttribute('aria-current', a.dataset.sec === on));
+    const a = $(`a[data-sec="${on}"]`, nav);
+    if (a && nav.scrollWidth > nav.clientWidth) nav.scrollTo({ left: a.offsetLeft - nav.clientWidth / 2 + a.offsetWidth / 2, behavior: 'smooth' });
+  }, { rootMargin: '-35% 0px -60% 0px' });
+  SECS.forEach(([id]) => { const el = $('#' + id); if (el) spy.observe(el); });
+  disposers.push(() => spy.disconnect());
+}
+const progBar = () => { const h = document.documentElement, max = h.scrollHeight - h.clientHeight; $('.prog i').style.width = (max > 0 ? Math.min(100, h.scrollTop / max * 100) : 0) + '%'; };
 
 function route() {
   disposers.forEach(f => f()); disposers = [];
   current = null;
+  openMenu(false);
   const id = location.hash.slice(1);
   const P = problems.find(p => p.id === id);
-  $$('.nav a').forEach(a => { if (a.getAttribute('href') === '#' + id) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
-  const cur = $('.nav a[aria-current]'), nav = $('.nav');
-  if (cur && nav) nav.scrollLeft = Math.max(0, cur.offsetLeft - nav.offsetLeft - nav.clientWidth / 2 + cur.offsetWidth / 2);
+  const top = $('.top');
+  if (P) { top.style.setProperty('--acc', P.accent); top.style.setProperty('--acc-ink', P.accentInk); }
+  else { top.style.removeProperty('--acc'); top.style.removeProperty('--acc-ink'); }
+  mountSecnav(null);
   if (P) page(P); else home();
+  mountSecnav(P);
   window.scrollTo(0, 0);
+  progBar();
 }
 
 window.addEventListener('DOMContentLoaded', () => {
-  $('.nav').innerHTML = problems.map(p => `<a href="#${p.id}">${esc(p.name)}</a>`).join('');
+  $('#flinks').innerHTML = problems.map(p => `<a href="#${p.id}">${esc(p.name)}</a>`).join('');
+  $('#pbtn').addEventListener('click', () => openMenu());
+  $('#psearch').addEventListener('input', e => renderMenu(e.target.value));
+  $('#psearch').addEventListener('keydown', e => { if (e.key === 'Enter') { const a = $('#pgroups .pitem'); if (a) { location.hash = a.getAttribute('href'); openMenu(false); } } });
+  document.addEventListener('keydown', e => {
+    const typing = /input|textarea|select/i.test(e.target.tagName) || e.target.isContentEditable;
+    if (e.key === 'Escape' && !$('#pmenu').hidden) { openMenu(false); $('#pbtn').focus(); }
+    else if ((e.key === '/' && !typing) || (e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); openMenu(true); }
+  });
+  document.addEventListener('click', e => { if (!$('#pmenu').hidden && !e.target.closest('#pmenu, #pbtn')) openMenu(false); });
+  window.addEventListener('scroll', progBar, { passive: true });
   setLang(lang);
   route();
 });

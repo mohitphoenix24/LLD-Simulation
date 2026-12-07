@@ -4,22 +4,48 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LLD Lab</title>
+<meta name="description" content="Learn low-level design by running it: ten interview problems (Parking Lot, ATM, Elevator, BookMyShow, Splitwise, Rate Limiter and more) as live simulations with class diagrams, design patterns and step-by-step C++ and Python code.">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111315" media="(prefers-color-scheme: dark)">
+<meta property="og:type" content="website">
+<meta property="og:title" content="LLD Lab: low-level design you can operate">
+<meta property="og:description" content="Ten classic LLD interview problems as working machines. Simulate, trace every call, read the class diagram, then build it step by step in C++ or Python.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Crect x='1' y='1' width='12' height='12' rx='3' fill='%23ffc928'/%3E%3Crect x='17' y='1' width='12' height='12' rx='3' fill='%23e4002b'/%3E%3Crect x='1' y='17' width='12' height='12' rx='3' fill='%230057ff'/%3E%3Crect x='17' y='17' width='12' height='12' rx='3' fill='%23087f6f'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-<header class="top"><div class="wrap">
-  <a class="brand" href="#" aria-label="LLD Lab home">
-    <svg viewBox="0 0 30 30" aria-hidden="true"><rect x="1" y="1" width="12" height="12" rx="3" fill="#ffc928"/><rect x="17" y="1" width="12" height="12" rx="3" fill="#e4002b"/><rect x="1" y="17" width="12" height="12" rx="3" fill="#0057ff"/><rect x="17" y="17" width="12" height="12" rx="3" fill="currentColor"/></svg>
-    LLD Lab
-  </a>
-  <nav class="nav" aria-label="Problems"></nav>
-  <div class="lang" role="group" aria-label="Code language"><button data-l="cpp">C++</button><button data-l="py">Python</button></div>
-</div></header>
-<main id="app"><div class="wrap hero"><h1>Low-level design you can operate</h1><p>Loading the nine machines…</p></div></main>
-<footer class="foot"><div class="wrap">Every program on this site compiles with <code>g++ -std=c++17 -Wall -Wextra</code> with no warnings and runs under Python 3.10+. Sample data (plates, names, prices) is made up.</div></footer>
+<a class="skip" href="#app">Skip to content</a>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#" aria-label="LLD Lab home">
+      <svg viewBox="0 0 30 30" aria-hidden="true"><rect x="1" y="1" width="12" height="12" rx="3" fill="#ffc928"/><rect x="17" y="1" width="12" height="12" rx="3" fill="#e4002b"/><rect x="1" y="17" width="12" height="12" rx="3" fill="#0057ff"/><rect x="17" y="17" width="12" height="12" rx="3" fill="#087f6f"/></svg>
+      <span>LLD Lab</span>
+    </a>
+    <button class="pbtn" id="pbtn" aria-expanded="false" aria-controls="pmenu">Problems <span class="kbd">/</span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+    <nav class="secnav" aria-label="Sections"></nav>
+    <div class="lang" role="group" aria-label="Code language"><button data-l="cpp">C++</button><button data-l="py">Python</button></div>
+  </div>
+  <div class="prog" aria-hidden="true"><i></i></div>
+  <div class="pmenu" id="pmenu" hidden>
+    <div class="wrap">
+      <input class="psearch" id="psearch" type="search" placeholder="Search problems or patterns, like State or Observer" aria-label="Search problems" autocomplete="off">
+      <div class="pgroups" id="pgroups"></div>
+    </div>
+  </div>
+</header>
+<main id="app" tabindex="-1"><div class="wrap hero"><div><h1>Low-level design you can operate</h1><p class="lede">Loading the ten machines…</p></div></div></main>
+<noscript><div class="wrap" style="padding-block:24px">LLD Lab runs its simulations in JavaScript. Please enable it to use the site.</div></noscript>
+<footer class="foot">
+  <div class="wrap fgrid">
+    <div><a class="brand" href="#"><span>LLD Lab</span></a><p>Low-level design interview problems built as working machines. Run them, trace every call, then write them yourself.</p><a href="https://github.com/mohitphoenix24/LLD-Simulation">Source code on GitHub</a></div>
+    <div><h4>Problems</h4><div class="flinks" id="flinks"></div></div>
+    <div><h4>About the code</h4><p>Every C++ program compiles with <code>g++ -std=c++17 -Wall -Wextra</code> with no warnings, and every Python program runs on 3.10+. Names, plates and prices in the examples are made up.</p></div>
+  </div>
+  <div class="wrap fbase">LLD Lab. Free to learn from.</div>
+</footer>
 <script src="js/code.js"></script>
 <script src="js/app.js"></script>
 <script src="js/problems/parking.js"></script>
@@ -31,6 +57,7 @@
 <script src="js/problems/bookmyshow.js"></script>
 <script src="js/problems/splitwise.js"></script>
 <script src="js/problems/notification.js"></script>
+<script src="js/problems/ratelimiter.js"></script>
 <script src="js/viz/parking.js"></script>
 <script src="js/viz/vending.js"></script>
 <script src="js/viz/library.js"></script>
@@ -40,5 +67,6 @@
 <script src="js/viz/bookmyshow.js"></script>
 <script src="js/viz/splitwise.js"></script>
 <script src="js/viz/notification.js"></script>
+<script src="js/viz/ratelimiter.js"></script>
 </body>
 </html>
